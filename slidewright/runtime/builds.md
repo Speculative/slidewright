@@ -6,7 +6,7 @@ separately. Canvas transactions lower effective scene edits back into canonical
 source. The standalone editor supports frame controls, property keyframes,
 directional edits, presenter previews, and PDF export.
 
-To try it, open `/canvas.html?deck=uist-2026`, select a slide, and click **Add
+To try it, open `/?deck=uist-2026`, select a slide, and click **Add
 build**. Select an indented frame and edit through the canvas, inspector, or
 text toolbar. Changes propagate forward by default. Switch **Forward / Backward / Everywhere**
 (or press **Alt+Shift+B**) before the next edit to change its scope. Everywhere

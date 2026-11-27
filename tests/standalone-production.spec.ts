@@ -1,10 +1,19 @@
 import { test, expect } from '@playwright/test';
+
+test('the default route opens in editing mode and can enter presentation mode', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Deck', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Present', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit slides', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Present', exact: true })).toBeVisible();
+});
+
 // This case runs only with playwright.production.config.ts against dist/.
 test('production canvas loads all packaged PLATEAU media and saves a reloadable draft', async ({ page }) => {
   test.skip(!test.info().config.configFile?.endsWith('playwright.production.config.ts'), 'Production build check has its own server/config.');
   const failures: string[] = [];
   page.on('response', response => { if (response.status() >= 400 && new URL(response.url()).origin === new URL(page.url()).origin) failures.push(response.url()); });
-  await page.goto('/canvas.html?deck=plateau-demo');
+  await page.goto('/?deck=plateau-demo');
   await expect(page.getByRole('option', { name: /^Slide \d+$/ })).toHaveCount(20);
   for (const number of [1, 9, 10, 12, 14, 16, 18]) {
     await page.getByRole('option', { name: `Slide ${number}`, exact: true }).click();

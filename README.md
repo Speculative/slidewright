@@ -13,14 +13,15 @@ npm run build               # static output in dist/
 npm run preview             # serve the production build
 ```
 
-- `/canvas.html` — standalone Slidewright editor, with a deck picker.
-- `/canvas.html?deck=uist-2026` — editable UIST 2026 talk. See the
+- `/` — standalone Slidewright editor, with a deck picker and a **Present** button.
+- `/?deck=uist-2026` — editable UIST 2026 talk. See the
   [talk README](decks/uist-2026/README.md) for required local media,
   browser drafts, presenting, and the speaker console.
-- `/canvas.html?deck=plateau-demo` — preserved PLATEAU example; edits stay in
+- `/?deck=plateau-demo` — preserved PLATEAU example; edits stay in
   browser drafts. See the [demo README](decks/plateau-demo/README.md).
-- `/canvas.html?fixture=<name>` — load `tests/fixtures/<name>.sw` for debugging.
-- `/` — read-only reference-deck presentation.
+- `/?fixture=<name>` — load `tests/fixtures/<name>.sw` for debugging.
+
+Existing `/canvas.html` links still open the editor.
 
 With `npm run dev`, edits to the reference and UIST decks save continuously
 back to their repository `.sw` files. The editor checks disk revisions every
@@ -126,7 +127,7 @@ syntax and detailed behavior.
   and properties; `EditorPane.tsx` hosts the standalone CodeMirror source view.
   Gesture and grouping entry points are documented in SLIDEWRIGHT.md.
 - `src/canvas-standalone.tsx` and `src/standalone-host.ts` — browser entry and
-  Host adapter; `canvas.html` is the HTML entry.
+  Host adapter; `index.html` is the default HTML entry.
 - `extension/src/canvas.ts` and `extension/src/webview/` — VS Code integration.
 - `tests/` — Playwright suites and `.sw` fixtures; `design/sketches/` — worked
   DSL examples with commentary.
@@ -148,17 +149,7 @@ are unaffected. Run `npm run check:staged` to check manually and
 Git ignore rules cannot enforce a size limit. The hook is local protection;
 Git's `--no-verify` option can bypass it, and clones need the install step.
 
-## React presentation runtime
-
-`index.html` loads `src/main.jsx`, which mounts `src/App.jsx`. That app wraps the
-rendered reference deck in `src/Presentation.jsx`; `src/Slide.jsx` supplies Slide
-and Section primitives. The runtime owns keyboard navigation, viewport scaling,
-slide persistence, print sizing, and the `public/notes.html` speaker popout.
-The original JSX deck is retained in `decks/ne-agents-day-2026/Deck.jsx`.
-
-Presentation keys: arrows / Page Up / Page Down / Space navigate, digits jump,
-Home / End select first / last, R resets, and N opens notes. Browser Print →
-Save as PDF emits one page per slide at the design size.
+## Shared styles
 
 `src/styles.css` defines the shared typography, layout, card, chip, and code
 styles. Accent color is `var(--accent)`.

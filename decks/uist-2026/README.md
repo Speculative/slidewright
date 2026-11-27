@@ -1,9 +1,9 @@
 # Editable UIST 2026 talk
 
-Open `/canvas.html?deck=uist-2026` through `npm run dev`.
+Open `/?deck=uist-2026` through `npm run dev`.
 
 A preserved [example/demo snapshot](../plateau-demo/README.md) is available at
-`/canvas.html?deck=plateau-demo`. Its edits stay in browser drafts, leaving the
+`/?deck=plateau-demo`. Its edits stay in browser drafts, leaving the
 example source intact. This working talk continues to save to disk.
 
 The headshot (`assets/headshot.jpg`) and five presentation videos are local
