@@ -626,6 +626,7 @@ function ComponentPropertiesView({
               source={source}
               onCommit={wrappedCommit}
               slotType={fillSlotType(shape.meta, row.fill.name)}
+              required={shape.meta.slots[row.fill.name]?.required}
               omitType={omitSlotType(shape.meta, row.fill.name)}
               paletteProps={paletteProps}
               onSelectComponent={onSelectComponent}
@@ -750,13 +751,8 @@ function MissingPropertyRow({
     // AST node into the real component and splice that authored owner.
     // This rejects malformed inspector text without ever creating a second
     // value parser or storing presentation-only state.
-    const probe = parse(`Probe { value: ${candidate} }`, '<inspector-value>');
-    const probeFill = probe.ast.items[0]?.fills[0];
-    if (
-      !probeFill ||
-      probe.diagnostics.some((d) => d.severity === 'error') ||
-      !valueMatchesSlotType(probeFill.value, slotType)
-    ) {
+    const probeFill = parsePropertyDraft(candidate);
+    if (!probeFill || !valueMatchesSlotType(probeFill.value, slotType)) {
       setDraft(initial);
       return;
     }
@@ -813,6 +809,22 @@ function MissingPropertyRow({
       </span>
     </div>
   );
+}
+
+function parsePropertyDraft(draft: string): SlotFill | undefined {
+  const value = draft.trim();
+  const prefix = 'Probe { value: ';
+  const probe = parse(`${prefix}${value} }`, '<inspector-value>');
+  const fill = probe.ast.items[0]?.fills[0];
+  // The entire input must be one value. A trailing comment or an extra
+  // property could otherwise change the surrounding source when spliced in.
+  if (
+    !fill ||
+    fill.value.span.start.offset !== prefix.length ||
+    fill.value.span.end.offset !== prefix.length + value.length ||
+    probe.diagnostics.some(d => d.severity === 'error')
+  ) return undefined;
+  return fill;
 }
 
 function valueMatchesSlotType(value: Value, type: SlotType): boolean {
@@ -1113,6 +1125,7 @@ function SlidePropertiesView({
               source={source}
               onCommit={wrappedCommit}
               slotType={fillSlotType(metaFor(row), row.fill.name)}
+              required={metaFor(row).slots[row.fill.name]?.required}
               omitType={omitSlotType(metaFor(row), row.fill.name)}
               paletteProps={paletteProps}
               onSelectComponent={onSelectComponent}
@@ -1258,6 +1271,7 @@ function SlotPropertiesView({
           source={source}
           onCommit={wrappedCommit}
           slotType={fillSlotType(parentShape.meta, slotName)}
+          required={parentShape.meta.slots[slotName]?.required}
           omitType={omitSlotType(parentShape.meta, slotName)}
           paletteProps={paletteProps}
           onSelectComponent={onSelectComponent}
@@ -1276,7 +1290,8 @@ interface PropertyRowProps {
   choices?: readonly string[];
   fill: SlotFill;
   source: string;
-  onCommit: (newSource: string) => void;
+  onCommit: PropertyCommit;
+  required?: boolean;
   // The fill's declared slot type from `meta.slots` OR `meta.params`,
   // whichever applies. Null when neither declares it (legacy /
   // unknown slot). Drives the color palette branch and any future
@@ -1314,6 +1329,7 @@ function PropertyRow({
   source,
   onCommit,
   slotType,
+  required,
   omitType,
   paletteProps,
   onSelectComponent,
@@ -1322,6 +1338,7 @@ function PropertyRow({
   onScrubPreview,
   onScrubEnd,
 }: PropertyRowProps): ReactElement {
+  const snapshot = useContext(InspectorDocumentContext);
   const colorPreviews = useContext(ComponentPreviewContext);
   const isOmit = fill.value.kind === 'omit';
   const isNumber = fill.value.kind === 'number';
@@ -1367,21 +1384,30 @@ function PropertyRow({
 
   const commit = (): void => {
     if (draftRef.current === sourceText) return;
-    if (isNumberList) {
-      const probe = parse(`Probe { value: ${draftRef.current} }`, '<inspector-number-list>');
-      const value = probe.ast.items[0]?.fills[0]?.value;
-      if (probe.diagnostics.some(d => d.severity === 'error') || !value || !valueMatchesSlotType(value, 'array<number>')) {
-        setDraftSync(sourceText);
-        return;
+    if (draftRef.current.trim() === '') {
+      if (!required) {
+        const result = commitSourceEdit(source, '<inspector-clear>', ast => {
+          const owner = findComponentByExactSpan(ast.items, component);
+          if (!owner) return null;
+          const index = owner.fills.findIndex(candidate => candidate.name === fill.name);
+          if (index < 0) return null;
+          owner.fills.splice(index, 1);
+          return {};
+        }, snapshot);
+        if (result) {
+          onCommit(result.newSource, result.changes, result.baseRevision);
+          return;
+        }
       }
+      setDraftSync(sourceText);
+      return;
     }
-    const next = sliceReplace(
-      source,
-      fill.value.span.start.offset,
-      fill.value.span.end.offset,
-      draftRef.current,
-    );
-    onCommit(next);
+    const candidate = parsePropertyDraft(draftRef.current);
+    if (!candidate || (isNumberList && !valueMatchesSlotType(candidate.value, 'array<number>'))) {
+      setDraftSync(sourceText);
+      return;
+    }
+    onCommit(spliceValueText(draftRef.current));
   };
 
   // Refs holding the latest `source` and `fill` so the document-
@@ -1499,13 +1525,7 @@ function PropertyRow({
         ? unOmitDefault(omitType)
         : '""'
       : 'omit';
-    const next = sliceReplace(
-      source,
-      fill.value.span.start.offset,
-      fill.value.span.end.offset,
-      replacement,
-    );
-    onCommit(next);
+    onCommit(spliceValueText(replacement));
   };
 
   // Splice a swatch value (`amber` / `oklch(...)` / `"#ff0080"`) into
@@ -1513,13 +1533,7 @@ function PropertyRow({
   // wrapping component preserves selection across the source round-
   // trip.
   const commitColorValue = (sourceText: string): void => {
-    const next = sliceReplace(
-      source,
-      fill.value.span.start.offset,
-      fill.value.span.end.offset,
-      sourceText,
-    );
-    onCommit(next);
+    onCommit(spliceValueText(sourceText));
   };
 
   // Current color value rendered as a CSS string — drives the
@@ -1544,13 +1558,14 @@ function PropertyRow({
   // Splice a fragment of source-text into the current value's span.
   // Used to translate a picker-emitted `oklch(...)` text into the
   // newSource shape the scrub channel expects.
-  const spliceValueText = (text: string): string =>
-    sliceReplace(
-      source,
-      fill.value.span.start.offset,
-      fill.value.span.end.offset,
-      text,
-    );
+  const spliceValueText = (text: string): string => {
+    const end = fill.value.span.end.offset;
+    // A compact body can put the next property immediately after a string.
+    // Separate the value from the next property if their tokens could join.
+    const replacement = /[A-Za-z0-9_]$/.test(text) && /[A-Za-z_]/.test(source.charAt(end))
+      ? text + ' ' : text;
+    return sliceReplace(source, fill.value.span.start.offset, end, replacement);
+  };
   const previewColor = (text: string): void => {
     if (!colorPreviews) { onScrubPreview(spliceValueText(text)); return; }
     const value = parse(`Box { fill: ${text} }`, '<color-preview>').ast.items[0]?.fills[0]?.value;
@@ -1832,13 +1847,8 @@ function ListItemEditor({
       return;
     }
     if (draft === sourceText) return;
-    const probe = parse(`Probe { value: ${draft} }`, '<list-item-value>');
-    const candidate = probe.ast.items[0]?.fills[0]?.value;
-    if (
-      !candidate ||
-      probe.diagnostics.some((d) => d.severity === 'error') ||
-      candidate.kind !== item.kind
-    ) {
+    const candidate = parsePropertyDraft(draft);
+    if (candidate?.value.kind !== item.kind) {
       setDraft(sourceText);
       return;
     }

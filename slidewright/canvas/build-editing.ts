@@ -160,7 +160,13 @@ export function prepareBuildMutation(snapshot: DocumentSnapshot | undefined, can
           const was = field(previous, name);
           const now = field(node, name);
           if (!structural(previous, name, context) && !structural(node, name, context)) {
-            if (!sameAuthoredValue(was, now)) values[name] = clone(now ?? omitLit());
+            if (!sameAuthoredValue(was, now)) {
+              if (owner === authored && now === undefined) {
+                owner.fills = owner.fills.filter(fill => fill.name !== name);
+              } else {
+                values[name] = clone(now ?? omitLit());
+              }
+            }
             continue;
           }
           if (sameAuthoredValue(was, now)) continue;

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { getEditorSource } from './editor-helpers';
 import { parse } from '../slidewright/runtime/parser.js';
 
-test('chapter rename propagates, boundaries survive hidden footers, and slides can opt out', async ({ page }) => {
+test('chapters can be renamed and cleared, and boundaries survive hidden footers', async ({ page }) => {
   await page.goto('/canvas.html?fixture=chapters');
   const crumb = page.locator('.sw-canvas-stage .crumb');
   await expect(crumb).toHaveText('UIST 2026 // Introduction');
@@ -19,6 +19,13 @@ test('chapter rename propagates, boundaries survive hidden footers, and slides c
   await page.getByLabel('chapter (default)', { exact: true }).fill('"Details"');
   await page.getByLabel('chapter (default)', { exact: true }).press('Enter');
   await expect(crumb).toContainText('Details');
+  await chapter.fill('');
+  await chapter.press('Enter');
+  await expect(crumb).toContainText('Motivation');
+  await expect(page.getByLabel('chapter (default)', { exact: true })).toBeVisible();
+  const source = await getEditorSource(page);
+  expect(parse(source, 'chapters.sw').diagnostics).toEqual([]);
+  expect(source.match(/\bchapter:/g)).toHaveLength(2);
   await page.getByRole('option', { name: 'Slide 3', exact: true }).click();
   await expect(crumb).toHaveCount(0);
   await page.getByRole('option', { name: 'Slide 4', exact: true }).click();

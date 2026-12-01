@@ -7,7 +7,7 @@
 // wrapper.
 
 import { test, expect } from '@playwright/test';
-import { getEditorSelection, getEditorSource } from './editor-helpers';
+import { getEditorSelection, getEditorSource, setHostSource } from './editor-helpers';
 
 test('hierarchy panel renders the active slide shapes', async ({ page }) => {
   await page.goto('/canvas.html?fixture=two-boxes');
@@ -157,6 +157,10 @@ test('editing the slide label commits to source', async ({ page }) => {
   await labelInput.press('Enter');
   const src = await getEditorSource(page);
   expect(src).toMatch(/label:\s*"Renamed"/);
+  await labelInput.fill('   ');
+  await labelInput.press('Enter');
+  await expect(page.getByLabel('label (default)', { exact: true })).toBeVisible();
+  expect(await getEditorSource(page)).not.toMatch(/\blabel:/);
 });
 
 test('property panel renders rows for the selected shape', async ({ page }) => {
@@ -178,6 +182,13 @@ test('editing a numeric param and pressing Enter commits to source', async ({ pa
   await page.locator('.sw-hierarchy-node[data-sw-adapter-kind="shape"]').first().click();
   const xRow = page.locator('.sw-property-row', { hasText: /^x/ }).first();
   const xInput = xRow.locator('input.sw-property-value');
+  const before = await getEditorSource(page);
+  for (const invalid of ['"unterminated', '500, y: 900']) {
+    await xInput.fill(invalid);
+    await xInput.press('Enter');
+    await expect(xInput).toHaveValue('400');
+    expect(await getEditorSource(page)).toBe(before);
+  }
   await xInput.fill('500');
   await xInput.press('Enter');
   const src = await getEditorSource(page);
@@ -211,6 +222,18 @@ test('editing a name_ref param commits the new name', async ({ page }) => {
   await fillInput.press('Enter');
   const src = await getEditorSource(page);
   expect(src).toMatch(/fill:\s*cyan/);
+});
+
+test('editing a color preserves an adjacent property in compact source', async ({ page }) => {
+  await page.goto('/canvas.html?fixture=single-box');
+  const source = await getEditorSource(page);
+  await setHostSource(page, source.replace('fill: accent', 'fill: "#00ffff"opacity: 0.5'));
+  await page.locator('.sw-hierarchy-node[data-sw-adapter-kind="shape"]').first().click();
+  const fillInput = page.locator('.sw-property-row', { hasText: /^fill/ }).first().locator('input.sw-property-value');
+  await expect(fillInput).toHaveValue('"#00ffff"');
+  await fillInput.fill('accent');
+  await fillInput.press('Enter');
+  expect(await getEditorSource(page)).toContain('fill: accent opacity: 0.5');
 });
 
 test('property edits preserve selection on the same shape', async ({ page }) => {
