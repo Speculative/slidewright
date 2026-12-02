@@ -3,6 +3,51 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { findWrapping } from 'prosemirror-transform';
 import { closeHistory } from 'prosemirror-history';
 
+const symbols: Record<string, string> = {
+  '->': '→',
+  '<-': '←',
+  '<->': '↔',
+  '←>': '↔',
+  '=>': '⇒',
+  '<=>': '⇔',
+  '...': '…',
+};
+
+export function symbolInputPlugin(): Plugin {
+  const key = new PluginKey<number | null>('symbolInput');
+  return new Plugin({
+    key,
+    state: {
+      init: () => null,
+      apply(tr, pending) {
+        const next = tr.getMeta(key);
+        if (next !== undefined) return next;
+        return tr.docChanged || tr.selectionSet ? null : pending;
+      },
+    },
+    props: {
+      handleTextInput(view, from, to, text) {
+        if (view.composing || !/[-.>]$/.test(text)) return false;
+        const { state } = view;
+        const $from = state.doc.resolve(from);
+        if (!$from.sameParent(state.doc.resolve(to))) return false;
+        const before = $from.nodeBefore?.text?.slice(-2) ?? '';
+        const match = /(?:<->|<=>|->|<-|←>|=>|\.{3})$/.exec(before + text);
+        if (!match) return false;
+        const shortcut = match[0];
+        // Only extend a left arrow just created by this shortcut.
+        if (shortcut === '←>' && (text !== '>' || from !== to || key.getState(state) !== from)) return false;
+        const start = from + Math.min(0, match.index - before.length);
+        const prefix = text.slice(0, Math.max(0, match.index - before.length));
+        const tr = state.tr.insertText(prefix + symbols[shortcut], start, to);
+        if (shortcut === '<-') tr.setMeta(key, start + prefix.length + 1);
+        view.dispatch(tr.scrollIntoView());
+        return true;
+      },
+    },
+  });
+}
+
 export function listInputPlugin(): Plugin {
   const key = new PluginKey<number | null>('listInput');
   return new Plugin({

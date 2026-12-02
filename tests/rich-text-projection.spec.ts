@@ -10,6 +10,25 @@ async function select(page: Page, text: string, offset: number, length = 0) {
 }
 test.beforeEach(async ({ page }) => { await page.goto('/tests/fixtures/rich-text.html'); await expect(page.getByRole('textbox', { name: 'Rich text' })).toBeVisible(); });
 
+test('typed symbol shortcuts lower to Unicode and preserve surrounding formatting', async ({ page }) => {
+  await select(page, 'DEF', 1);
+  await page.keyboard.type('-> <- <-> => <=> ...');
+  const styled = page.locator('.ProseMirror > p [style*="font-weight"]').first();
+  await expect(styled).toHaveText('D→ ← ↔ ⇒ ⇔ …EF');
+  await expect(page.locator('#source')).toContainText('"D→ ← ↔ ⇒ ⇔ …EF"');
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(styled).toHaveText('DEF');
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect(styled).toHaveText('D→ ← ↔ ⇒ ⇔ …EF');
+});
+
+test('typing after a literal left arrow keeps that arrow intact', async ({ page }) => {
+  await select(page, 'abc', 1);
+  await page.keyboard.insertText('←');
+  await page.keyboard.type('>');
+  await expect(page.locator('.ProseMirror > p').first()).toHaveText('a←>bcDEFghi');
+});
+
 for (const { marker, tag, start } of [
   { marker: '*', tag: 'ul', start: null },
   { marker: '1.', tag: 'ol', start: '1' },
