@@ -39,8 +39,19 @@ test('Everywhere crosses position barriers, preserves other properties, and undo
   expect(await values(page, 'opacity')).toEqual([undefined, 0.4, 0.4]);
   await page.keyboard.press('Control+z');
   await expect.poll(() => getEditorSource(page)).toBe(before);
-  await direction.press('Alt+Shift+b');
-  await expect(direction).toContainText('Forward');
+});
+
+test('This slide only restores inherited values on the next frame in one undoable edit', async ({ page }) => {
+  await page.goto('/canvas.html?fixture=keyframe-builds');
+  await frame(page, 1); await selectBox(page);
+  const before = await getEditorSource(page);
+  const direction = page.getByRole('button', { name: 'Propagation direction' });
+  await direction.click(); await direction.click(); await direction.click();
+  await expect(direction).toContainText('This slide only');
+  await field(page, 'x', '240');
+  await expect.poll(() => values(page, 'x')).toEqual([100, 240, 100]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => getEditorSource(page)).toBe(before);
 });
 
 test('Everywhere aligns and distributes the complete diagram including stationary anchors in hidden frames', async ({ page }) => {

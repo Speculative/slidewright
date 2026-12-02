@@ -3277,9 +3277,14 @@ export function App({
         <Button type="button" className="sw-build-direction" aria-label="Propagation direction"
           aria-keyshortcuts="Alt+Shift+B" title="Switch propagation direction (Alt+Shift+B)" disabled={!!richEditing || !!gestureMeta}
           onClick={() => { operationSnapshotRef.current = undefined; setBuildDirection(nextBuildDirection); }}>
-          {buildDirection === 'forward' ? 'Forward →' : buildDirection === 'backward' ? '← Backward' : 'Everywhere'}
+          {{ forward: 'Forward →', backward: '← Backward', everywhere: 'Everywhere', current: 'This slide only' }[buildDirection]}
         </Button>
-        <span className="sw-build-scope-hint">{buildDirection === 'everywhere' ? 'All frames · replaces keyframes for edited properties' : buildDirection === 'backward' ? 'Stops at the previous property keyframe or appearance' : 'Stops at the next property keyframe or appearance'}</span>
+        <span className="sw-build-scope-hint">{{
+          forward: 'Stops at the next property keyframe or appearance',
+          backward: 'Stops at the previous property keyframe or appearance',
+          everywhere: 'All frames · replaces keyframes for edited properties',
+          current: 'Edits affect only the selected frame',
+        }[buildDirection]}</span>
         {activeSlide.authoredComp.fills.some(fill => fill.name === 'builds') && <details className="sw-hidden-objects"><summary>Hidden objects</summary>
           {hiddenBuildObjects.map(object => <Button type="button" key={objectId(object)} onClick={() => restoreBuildObject(objectId(object)!)}>Restore {object.name} · {objectId(object)}</Button>)}
         </details>}

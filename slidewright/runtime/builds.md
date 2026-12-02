@@ -8,8 +8,9 @@ directional edits, presenter previews, and PDF export.
 
 To try it, open `/?deck=uist-2026`, select a slide, and click **Add
 build**. Select an indented frame and edit through the canvas, inspector, or
-text toolbar. Changes propagate forward by default. Switch **Forward / Backward / Everywhere**
-(or press **Alt+Shift+B**) before the next edit to change its scope. Everywhere
+text toolbar. Changes propagate forward by default. Cycle through **Forward**,
+**Backward**, **Everywhere**, and **This slide only** with the scope button or
+**Alt+Shift+B**. This slide only edits the selected frame. Everywhere
 replaces keyframes for edited properties across all frames. Alignment and
 distribution compute one layout from the displayed selection and apply the
 affected coordinates everywhere, including stationary anchors and hidden frames.
@@ -176,8 +177,9 @@ Backward edits affect the selected frame back to the frame after the previous
 barrier. Both include the selected
 frame. Everywhere affects all frames, replacing keyframes only for the edited
 properties, including values on hidden objects. Unrelated properties retain
-their keyframes. This is the scope of one operation, not a backward
-inheritance link.
+their keyframes. This slide only affects the selected frame and restores
+the previous effective values on the next frame when needed. These scopes
+apply to individual operations. Inheritance always flows forward.
 
 An object's appearance implicitly protects **all non-visibility properties**,
 including component defaults and content. Forward stops before the next

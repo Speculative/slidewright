@@ -19,7 +19,7 @@ export function BuildFormattingScope(): ReactElement | null {
   const context = useContext(BuildInspectorContext);
   if (!context) return null;
   return <span className="sw-formatting-build-scope" aria-label="Formatting propagation">
-    {context.direction === 'everywhere' ? 'Everywhere' : context.direction === 'backward' ? 'Backward' : 'Forward'}
+    {{ forward: 'Forward', backward: 'Backward', everywhere: 'Everywhere', current: 'This slide only' }[context.direction]}
     {' · '}{context.frameIndex === 0 ? 'Initial' : `Build ${context.frameIndex}`}
   </span>;
 }

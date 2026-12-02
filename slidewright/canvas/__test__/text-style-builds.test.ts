@@ -89,6 +89,33 @@ test('splitting a keyed run copies other style keys before independently changin
  assert.deepEqual(validateBuilds(slide,components),[]);
 });
 
+test('current-frame range formatting restores the surrounding builds’ styles', () => {
+ const slide = setup();
+ editBuildTextStyle(slide, 0, 'text', 'phrase', 'color', stringLit('blue'));
+ const {after, info} = draft(slide, 1, 1, 6, 'color', 'red');
+ applyTextBuildDraft(slide, 1, 'text', after, info, 'current', components);
+ const colors = [0, 1, 2, 3].map(index => {
+   const color = textRunStyles(content(slide, index)).get('phrase')?.color;
+   return color?.kind === 'string' ? color.value : undefined;
+ });
+ assert.deepEqual(colors, ['blue', 'red', 'blue', 'blue']);
+ assert.equal(buildProperty(slide, 1, 'text', 'content').keyframed, false);
+ assert.deepEqual(validateBuilds(slide, components), []);
+});
+
+test('restoring a range style preserves inline styling on later wording variants', () => {
+ const slide = setup();
+ const variant = content(slide, 3);
+ const [run] = textRuns(variant);
+ setTextField(run!, 'content', stringLit('record a trace'));
+ setTextField(run!, 'color', stringLit('blue'));
+ editBuildProperties(slide, 3, 'text', {content:variant});
+ editBuildTextStyle(slide, 1, 'text', 'phrase', 'color', stringLit('red'), 'current');
+ const color = buildTextStyle(slide, 3, 'text', 'phrase', 'color').value;
+ assert.equal(color?.kind === 'string' ? color.value : undefined, 'blue');
+ assert.match(emitValue(content(slide, 3)), /record a trace/);
+});
+
 test('canonical source transaction persists one style diff and renders through the real loader', () => {
  const document = new DeckDocument(source,'draft.sw');
  const snapshot=createBuildEditingSnapshot(document.snapshot,{slideIndex:0,buildIndex:1,registry:components});

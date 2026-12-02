@@ -5,6 +5,7 @@ import type { ComponentRegistry } from './contract.js';
 import { booleanLit, listLit, makeComponent, nameRef, numberLit, omitLit, slotFill, stringLit } from './ast-builders.js';
 import { buildEditRange, buildFrames, buildObjects, buildProperty, objectId, type BuildDirection, type BuildEditRange, type BuildProperty } from './builds.js';
 import { textRunId, textRuns } from './text-runs.js';
+import { emitValue } from './emitter.js';
 
 export const TEXT_STYLE_FIELDS = ['strokeWidth', 'strokeColor', 'color', 'font', 'size', 'weight', 'letterSpacing', 'italic', 'underline', 'strikethrough', 'href'] as const;
 export type TextStyleProperty = typeof TEXT_STYLE_FIELDS[number];
@@ -89,7 +90,7 @@ export function textStyleEditRange(slide: Component, index: number, owner: strin
   // A nonexistent scene property supplies appearance boundaries only. Content
   // and other style-property keys must not stop this independent channel.
   const appearance = buildEditRange(slide, index, owner, ['__text_style'], direction);
-  if (direction === 'everywhere') return appearance;
+  if (direction === 'everywhere' || direction === 'current') return appearance;
   const pinned = (at: number) => { const entry = key(slide, at, owner, run); return !!entry && textField(entry, property) !== undefined; };
   let { first, last } = appearance;
   if (direction === 'forward') {
@@ -108,14 +109,28 @@ export function editBuildTextStyle(slide: Component, index: number, owner: strin
 function writeTextStyleRange(slide: Component, owner: string, run: string, property: TextStyleProperty,
   value: Value | undefined, range: BuildEditRange, registry: ComponentRegistry): void {
   const boundary = range.last + 1;
-  const restore = boundary < buildFrames(slide).length ? buildTextStyle(slide, boundary, owner, run, property, registry) : undefined;
+  // Until the next explicit style key, different wording variants can supply
+  // different inline values. Snapshot those transitions before adding any key.
+  const restore: { index: number; value: Value }[] = [];
+  let previous: string | undefined;
+  const count = buildFrames(slide).length;
+  for (let index = boundary; index < count; index++) {
+    const entry = key(slide, index, owner, run);
+    if (entry && textField(entry, property) !== undefined) break;
+    if (index !== boundary && !buildProperty(slide, index, owner, 'content').keyframed) continue;
+    const original = buildTextStyle(slide, index, owner, run, property, registry).value ?? omitLit();
+    const serialized = emitValue(original);
+    if (serialized !== previous) restore.push({ index, value: original });
+    previous = serialized;
+  }
   setTextField(key(slide, range.first, owner, run, true)!, property, value ?? omitLit());
   for (let at = range.first + 1; at <= range.last; at++) {
     const entry = key(slide, at, owner, run);
     if (entry) setTextField(entry, property, undefined);
     prune(slide, at);
   }
-  if (restore && !restore.keyframed) setTextField(key(slide, boundary, owner, run, true)!, property, restore.value ?? omitLit());
+  for (const { index, value: original } of restore)
+    setTextField(key(slide, index, owner, run, true)!, property, original);
 }
 export function setBuildTextStylePin(slide: Component, index: number, owner: string, run: string,
   property: TextStyleProperty, pinned: boolean, registry: ComponentRegistry = {}, displayed?: Value | null): void {

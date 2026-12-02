@@ -20,6 +20,8 @@ test('indented build previews, direction control, and equal-valued pins are sour
   await page.keyboard.press('Alt+Shift+b');
   await expect(page.getByRole('button', { name: 'Propagation direction' })).toContainText('Everywhere');
   await page.keyboard.press('Alt+Shift+b');
+  await expect(page.getByRole('button', { name: 'Propagation direction' })).toContainText('This slide only');
+  await page.keyboard.press('Alt+Shift+b');
   await expect(page.getByRole('button', { name: 'Propagation direction' })).toContainText('Forward');
   expect(errors).toEqual([]);
 });

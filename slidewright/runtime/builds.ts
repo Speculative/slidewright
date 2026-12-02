@@ -6,10 +6,15 @@ import type { ComponentRegistry } from './contract.js';
 import type { Component, ListLit, Value } from './ast.js';
 import { booleanLit, listLit, makeComponent, omitLit, slotFill, stringLit } from './ast-builders.js';
 
-export type BuildDirection = 'forward' | 'backward' | 'everywhere';
+export type BuildDirection = 'forward' | 'backward' | 'everywhere' | 'current';
 
 export function nextBuildDirection(direction: BuildDirection): BuildDirection {
-  return direction === 'forward' ? 'backward' : direction === 'backward' ? 'everywhere' : 'forward';
+  switch (direction) {
+    case 'forward': return 'backward';
+    case 'backward': return 'everywhere';
+    case 'everywhere': return 'current';
+    case 'current': return 'forward';
+  }
 }
 export interface BuildFrame { index: number; id: string; label: string; component: Component }
 export interface BuildProperty {
@@ -192,6 +197,7 @@ export function buildEditRange(slide: Component, index: number, id: string,
   frameAt(slide, index);
   objectAt(slide, id);
   checkProperties(properties);
+  if (direction === 'current') return { first: index, last: index };
   if (direction === 'everywhere') return { first: 0, last: buildFrames(slide).length - 1 };
   const protectAppearances = properties.some(property => property !== 'visible');
   if (direction === 'backward') {
