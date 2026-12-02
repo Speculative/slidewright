@@ -27,6 +27,25 @@ function set(node: Component, name: string, value: Value): void {
   if (fill) fill.value = value;
   else node.fills.push(slotFill(name, value));
 }
+function assignBuildObjectId(owner: Component, usedIds: Set<string>, fresh = false): string {
+  const existing = objectId(owner);
+  if (existing && !fresh) return existing;
+  let index = 1;
+  while (usedIds.has(`object-${index}`)) index++;
+  const id = `object-${index}`;
+  set(owner, 'id', stringLit(id));
+  usedIds.add(id);
+  return id;
+}
+function buildObjectIds(objects: readonly Component[]): Set<string> {
+  return new Set(objects.map(objectId).filter((id): id is string => !!id));
+}
+function matchesBuildObject(object: Component, owner: Component | string): boolean {
+  if (typeof owner === 'string') return objectId(object) === owner;
+  const id = objectId(owner);
+  return id ? objectId(object) === id :
+    object.span.start.offset === owner.span.start.offset && object.span.end.offset === owner.span.end.offset;
+}
 function slideAt(ast: SourceFile, index: number): Component | undefined {
   const slides = field(ast.items[0]!, 'slides');
   const slide = slides?.kind === 'list' ? slides.items[index] : undefined;
@@ -227,15 +246,8 @@ export function prepareBuildMutation(snapshot: DocumentSnapshot | undefined, can
         return owner;
       };
       lowerNode(effective);
-      const usedIds = new Set(buildObjects(authored).map(objectId).filter((id): id is string => !!id));
-      const assignId = (owner: Component, fresh = false): void => {
-        if (objectId(owner) && !fresh) return;
-        let index = 1;
-        while (usedIds.has(`object-${index}`)) index++;
-        const id = `object-${index}`;
-        set(owner, 'id', stringLit(id));
-        usedIds.add(id);
-      };
+      const usedIds = buildObjectIds(buildObjects(authored));
+      const assignId = (owner: Component, fresh = false) => assignBuildObjectId(owner, usedIds, fresh);
       for (const { owner } of changes) assignId(owner);
       const identifyInserted = (owner: Component): void => {
         const scene = new Set(sceneChildren(owner, context));
@@ -300,15 +312,15 @@ export function commitBuildPropertyEdits(source: string, label: string, snapshot
   if (!state) return null;
   return commitSourceEdit(source, label, ast => {
     const slide = slideAt(ast, state.context.slideIndex)!;
+    const usedIds = buildObjectIds(buildObjects(slide));
     const selected: Component[] = [];
     try {
       for (const { owner, values, transformContent } of edits) {
-        const id = typeof owner === 'string' ? owner : objectId(owner);
-        if (!id) return null;
-        const visit = (node: Component): Component | undefined => objectId(node) === id ? node :
+        const visit = (node: Component): Component | undefined => matchesBuildObject(node, owner) ? node :
           sceneChildren(node, state.context).map(visit).find(Boolean);
-        const target = visit(slide);
+        const target = sceneChildren(slide, state.context).map(visit).find(Boolean);
         if (!target || Object.keys(values).some(name => structural(target, name, state.context))) return null;
+        const id = assignBuildObjectId(target, usedIds);
         if (transformContent) {
           // Typography fields have independent barriers. Never make a color
           // edit stop at a font key, or flatten later content to today's text.
@@ -370,19 +382,22 @@ export function commitBuildSourceCandidate(candidate: string, label: string, sna
 export function commitBuildTextDraft(source: string, snapshot: DocumentSnapshot, owner: Component,
   content: Value, draft: TextBuildDraft, defaults: Readonly<Record<string, Value>> = {}, fallbackParam?: string): CommitResult | null {
   const state = contexts.get(snapshot);
-  const id = objectId(owner);
-  if (!state || !id) return null;
+  if (!state) return null;
   return commitSourceEdit(source, '<text-session>', ast => {
     const slide = slideAt(ast, state.context.slideIndex)!;
+    const objects = buildObjects(slide);
+    const target = objects.find(object => matchesBuildObject(object, owner));
+    if (!target) return null;
     try {
+      const id = objectId(target) || assignBuildObjectId(target, buildObjectIds(objects));
       if (fallbackParam) {
         const fallback = state.context.registry?.[owner.name]?.meta.params?.[fallbackParam]?.default;
-        migrateTextDocumentParam(slide, owner, fallbackParam, typeof fallback === 'string' ? fallback : '');
+        migrateTextDocumentParam(slide, target, fallbackParam, typeof fallback === 'string' ? fallback : '');
       }
       applyTextBuildDraft(slide, state.context.buildIndex, id, content, draft, state.context.direction, state.context.registry);
       if (Object.keys(defaults).length) editBuildProperties(slide, state.context.buildIndex, id, defaults, state.context.direction);
       if (validateBuilds(slide, state.context.registry).length) return null;
     } catch { return null; }
-    return { selectComponents: [buildObjects(slide).find(object => objectId(object) === id)!] };
+    return { selectComponents: [target] };
   }, state.canonical);
 }

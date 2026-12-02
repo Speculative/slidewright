@@ -243,3 +243,32 @@ test('copy-paste keeps effective properties and creates a new object only from t
   await expect(page.locator('[data-build-property="x"] input')).toHaveValue('240');
   await frame(page, 0); await expect(page.locator('.sw-canvas-stage [data-sw-component="Box"]')).toHaveCount(1);
 });
+
+test('inspector edits and scrubbing work before an object has a build ID', async ({ page }) => {
+  await page.goto('/canvas.html?fixture=keyframe-builds');
+  const source = (await getEditorSource(page)).replace('id: "node" ', '');
+  await setHostSource(page, source);
+  await frame(page, 1); await selectBox(page);
+  const x = page.locator('.sw-property-row').filter({
+    has: page.locator('.sw-property-key', { hasText: /^x$/ }),
+  });
+  await x.locator('input').fill('240');
+  await x.locator('input').press('Enter');
+  await expect(page.getByRole('button', { name: 'Inherit x', exact: true })).toBeVisible();
+  expect(await values(page, 'x', 'object-1')).toEqual([100, 240, 240]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => getEditorSource(page)).toBe(source);
+  await selectBox(page);
+
+  const key = (await x.locator('.sw-property-key').boundingBox())!;
+  await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(key.x + key.width / 2 + 8, key.y + key.height / 2);
+  await expect(x.locator('input')).toHaveValue('108');
+  await page.mouse.move(key.x + key.width / 2 + 16, key.y + key.height / 2);
+  await expect(x.locator('input')).toHaveValue('116');
+  await page.mouse.up();
+  expect(await values(page, 'x', 'object-1')).toEqual([100, 116, 116]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => getEditorSource(page)).toBe(source);
+});

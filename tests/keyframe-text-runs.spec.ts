@@ -103,3 +103,19 @@ test('new identities in an earlier wording variant cannot alias later build frag
   expect(later).not.toContain(initial[0]);
   expect(await ids(page,1)).toEqual(later);
 });
+
+test('editing an unkeyed heading in Forward mode preserves earlier wording', async ({page}) => {
+  const heading = 'One customer, a range of dates';
+  const edited = heading + ' and times';
+  await start(page, source.replace('id:"text" ', '').replace(
+    '[Paragraph {content:[Span {runId:"phrase" content:"print debugging"}]}]', JSON.stringify(heading)));
+  await textBox(page).dblclick();
+  await selectRichText(page, heading, heading.length);
+  await page.keyboard.type(' and times');
+  await page.keyboard.press('Control+Enter');
+  await expect(textBox(page)).toHaveText(edited);
+  await page.getByRole('option',{name:/^Slide 1 build 2:/}).click();
+  await expect(textBox(page)).toHaveText(edited);
+  await page.getByRole('option',{name:'Slide 1',exact:true}).click();
+  await expect(textBox(page)).toHaveText(heading);
+});

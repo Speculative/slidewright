@@ -56,7 +56,10 @@ export function BuildPropertyControl({ owner, property, defaultValue, children }
 }): ReactElement {
   const context = useContext(BuildInspectorContext);
   const id = objectId(owner);
-  if (!context || !id || ['id', 'builds', 'children'].includes(property)) return <>{children}</>;
+  if (!context || ['id', 'builds', 'children'].includes(property)) return <>{children}</>;
+  // Scrubbing can author the first ID mid-gesture. Keep the field mounted
+  // so its pointer listeners continue reading the current value and source.
+  if (!id) return <div><div className="sw-build-property-content">{children}</div></div>;
   let current;
   try { current = buildProperty(context.slide, context.frameIndex, id, property); }
   catch { return <>{children}</>; }

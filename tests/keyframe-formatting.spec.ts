@@ -203,3 +203,11 @@ test('a restored text object protects its return appearance from later backward 
   await expect(toolbar(page).locator('[data-formatting-keyframe="color"]')).toHaveAttribute('data-appearance-barrier','true');
   await expect(page.locator('.sw-canvas-stage').getByText('Returning line',{exact:true})).toHaveCSS('color','rgb(0, 0, 0)');
 });
+
+test('whole-box formatting assigns an ID to an unkeyed TextBox and propagates from the selected build', async ({page}) => {
+  await page.goto('/canvas.html?fixture=empty-freeform');
+  await setHostSource(page, source.replace('id:"b" ', '').replace('id:"scene"', 'id:"object-1"'));
+  await frame(page,1); await select(page,1);
+  await color(page,'gray');
+  await expect.poll(() => colors(page,'object-2')).toEqual(['blue','gray','gray','gray']);
+});
